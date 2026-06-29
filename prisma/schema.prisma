@@ -1,0 +1,283 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum ProjectStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+  PUBLISHED
+}
+
+enum StoryBibleKind {
+  WORLD
+  TERM
+  TABOO
+  STYLE_SAMPLE
+  RELATIONSHIP
+  NOTE
+}
+
+enum ChapterStatus {
+  PLANNED
+  DRAFTING
+  REVIEW
+  EXPORTED
+  PUBLISHED
+}
+
+enum DraftReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum GenerationJobType {
+  TOPIC_CANDIDATES
+  STORY_SUMMARY
+  CHAPTER_PLAN
+  CHAPTER_DRAFT
+  CHAPTER_METADATA
+}
+
+enum GenerationJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum GenerationRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum ExportProfileType {
+  GENERIC_MD
+  FANQIE_TXT
+}
+
+enum PublishRecordStatus {
+  PREPARED
+  PUBLISHED
+  FAILED
+}
+
+model NovelProject {
+  id                     String            @id @default(cuid())
+  projectKey             String            @unique
+  title                  String
+  genre                  String
+  audience               String?
+  targetPlatform         String
+  styleNotes             String?
+  forbiddenRules         String?
+  targetWords            Int               @default(500000)
+  status                 ProjectStatus     @default(ACTIVE)
+  currentStage           String?
+  logline                String?
+  summary                String?
+  chosenTopicCandidateId String?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  topicCandidates        TopicCandidate[]  @relation("ProjectTopicCandidates")
+  chosenTopicCandidate   TopicCandidate?   @relation("ChosenTopicCandidate", fields: [chosenTopicCandidateId], references: [id], onDelete: SetNull)
+  storyBibleItems        StoryBibleItem[]
+  characterCards         CharacterCard[]
+  chapterPlans           ChapterPlan[]
+  chapterDrafts          ChapterDraft[]
+  chapterSummaries       ChapterSummary[]
+  generationJobs         GenerationJob[]
+  exportArtifacts        ExportArtifact[]
+  publishRecords         PublishRecord[]
+}
+
+model TopicCandidate {
+  id               String         @id @default(cuid())
+  batchKey         String
+  seedText         String
+  title            String
+  genre            String?
+  hook             String
+  protagonist      String
+  conflict         String
+  riskNote         String?
+  score            Int?
+  projectId        String?
+  adoptedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  project          NovelProject?  @relation("ProjectTopicCandidates", fields: [projectId], references: [id], onDelete: SetNull)
+  chosenByProjects NovelProject[] @relation("ChosenTopicCandidate")
+}
+
+model StoryBibleItem {
+  id         String         @id @default(cuid())
+  projectId  String
+  kind       StoryBibleKind
+  title      String
+  content    String
+  orderIndex Int            @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  project    NovelProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model CharacterCard {
+  id        String       @id @default(cuid())
+  projectId String
+  name      String
+  role      String
+  profile   String
+  goal      String?
+  conflict  String?
+  notes     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  project   NovelProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model ChapterPlan {
+  id              String         @id @default(cuid())
+  projectId       String
+  chapterNumber   Int
+  title           String
+  arcTitle        String?
+  goal            String
+  conflict        String
+  requiredBeats   String
+  hook            String
+  targetWords     Int            @default(2500)
+  status          ChapterStatus  @default(PLANNED)
+  selectedDraftId String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  project         NovelProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  drafts          ChapterDraft[] @relation("PlanDrafts")
+  selectedDraft   ChapterDraft?  @relation("SelectedDraft", fields: [selectedDraftId], references: [id], onDelete: SetNull)
+  summary         ChapterSummary?
+  generationJobs  GenerationJob[]
+  exportArtifacts ExportArtifact[]
+  publishRecords  PublishRecord[]
+
+  @@unique([projectId, chapterNumber])
+}
+
+model ChapterDraft {
+  id              String             @id @default(cuid())
+  projectId       String
+  chapterPlanId   String
+  version         Int
+  title           String
+  body            String
+  summary         String
+  metadataJson    Json?
+  reviewStatus    DraftReviewStatus  @default(PENDING)
+  reviewerNote    String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  project         NovelProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chapterPlan     ChapterPlan        @relation("PlanDrafts", fields: [chapterPlanId], references: [id], onDelete: Cascade)
+  selectedByPlans ChapterPlan[]      @relation("SelectedDraft")
+  sourceSummaries ChapterSummary[]
+  exportArtifacts ExportArtifact[]
+
+  @@unique([chapterPlanId, version])
+}
+
+model ChapterSummary {
+  id            String        @id @default(cuid())
+  projectId     String
+  chapterPlanId String        @unique
+  sourceDraftId String?
+  content       String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  project       NovelProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chapterPlan   ChapterPlan   @relation(fields: [chapterPlanId], references: [id], onDelete: Cascade)
+  sourceDraft   ChapterDraft? @relation(fields: [sourceDraftId], references: [id], onDelete: SetNull)
+}
+
+model GenerationJob {
+  id            String              @id @default(cuid())
+  projectId     String?
+  chapterPlanId String?
+  type          GenerationJobType
+  status        GenerationJobStatus @default(QUEUED)
+  payload       Json
+  attemptCount  Int                 @default(0)
+  lastError     String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  project       NovelProject?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chapterPlan   ChapterPlan?        @relation(fields: [chapterPlanId], references: [id], onDelete: Cascade)
+  runs          GenerationRun[]
+}
+
+model GenerationRun {
+  id               String              @id @default(cuid())
+  jobId            String
+  status           GenerationRunStatus @default(RUNNING)
+  modelName        String?
+  promptKey        String
+  promptVersion    String
+  contextSnapshot  Json?
+  inputSnapshotPath String?
+  rawResponsePath  String?
+  rawResponseJson  Json?
+  promptTokens     Int?
+  completionTokens Int?
+  estimatedCostUsd Float?
+  errorMessage     String?
+  createdAt        DateTime            @default(now())
+  completedAt      DateTime?
+  job              GenerationJob       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+}
+
+model ExportArtifact {
+  id             String            @id @default(cuid())
+  projectId      String
+  chapterPlanId  String
+  draftId        String
+  profile        ExportProfileType
+  fileName       String
+  filePath       String
+  createdAt      DateTime          @default(now())
+  project        NovelProject      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chapterPlan    ChapterPlan       @relation(fields: [chapterPlanId], references: [id], onDelete: Cascade)
+  draft          ChapterDraft      @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  publishRecords PublishRecord[]
+}
+
+model PublishRecord {
+  id               String              @id @default(cuid())
+  projectId        String
+  chapterPlanId    String
+  exportArtifactId String?
+  platform         String
+  status           PublishRecordStatus @default(PREPARED)
+  publishedAt      DateTime?
+  resultUrl        String?
+  note             String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  project          NovelProject        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chapterPlan      ChapterPlan         @relation(fields: [chapterPlanId], references: [id], onDelete: Cascade)
+  exportArtifact   ExportArtifact?     @relation(fields: [exportArtifactId], references: [id], onDelete: SetNull)
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

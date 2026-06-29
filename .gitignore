@@ -1,0 +1,13 @@
+.next/
+node_modules/
+.env
+.env.local
+.env.*.local
+.ai/local/
+.ai/tmp/
+data/app.db
+data/runtime/
+data/exports/
+data/runs/
+__pycache__/
+.DS_Store
