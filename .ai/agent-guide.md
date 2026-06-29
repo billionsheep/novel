@@ -51,7 +51,7 @@
 
 ## 已知注意事项
 
-- 当前仓库不是 Git 仓库，不能依赖 `git diff` 或 `git status`
+- 当前仓库已建立本地 Git 基线提交，可使用 `git status`、`git diff` 和提交历史辅助追踪变更；如需推送仍应按任务要求单独确认
 - `worker` 不启动时，所有 AI 任务都会停留在 `queued`
 - 模型配置保存在数据库 `app_settings` 表里，不在 `.env` 中维护
 - 模型接口需要兼容 `OpenAI /chat/completions` 响应格式
