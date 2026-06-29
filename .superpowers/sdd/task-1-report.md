@@ -2,7 +2,7 @@
 
 状态: 已完成
 
-创建的提交: `ece8284` docs: add task 1 report
+创建的提交: `2f786ea` docs: normalize task 1 report format
 
 测试/验证摘要: `npm run smoke:mock` 通过；`npm run lint` 通过；`pm/` 文件与简报模版逐行一致。
 
